@@ -7,6 +7,7 @@
 | `kanti-site/` | Kanti-Trainer Mathematik | dieses Repo |
 | `kanti-deutsch/` | Kanti-Trainer Deutsch | Repo Kanti-Trainer_Deutsch |
 | `flow-trainer/` | Flow-Trainer | dieses Repo |
+| `geometrie/` | GeoKubo – Geometrie Primarschule | Repo Geometrie_Primarschule |
 | `grammatik-trainer/` | Wortland – Grammatik-Abenteuer DaZ | Repo Grammatik-Trainer |
 | `perfektes-lernen/` | Lern-Motor (Schüler-App unter `app/`, Lehrer-Dashboard unter `app/lehrer.html`) | Repo Perfektes_lernen |
 | `nut-lernlandkarte/` | NuT Lernlandkarte | Repo NuT-Gaming |
