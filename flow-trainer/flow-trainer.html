@@ -174,7 +174,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
 
       <aside class="side">
         <div class="card">
-          <div class="zone"><span class="label">Trefferquote (letzte 10)</span><span class="pill" id="zonePill">Messung läuft</span></div>
+          <div class="zone"><span class="label">Trefferquote (letzte 10, ohne Herausforderungen)</span><span class="pill" id="zonePill">Messung läuft</span></div>
           <div class="gauge"><div class="band"></div><div class="mark" id="gMark" style="left:80%"></div></div>
           <div class="gscale"><span>0 %</span><span>Flow-Zone 70–90 %</span><span>100 %</span></div>
         </div>
@@ -299,8 +299,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
   let sess = null, item = null, shownAt = 0, awaitingNext = false, breakShown = false;
 
   function startSession(mode) {
-    sess = { mode, count: 0, right: 0, rightRun: 0, wrongRun: 0, log: [], xp: 0, start: Date.now(), startStufe: {} };
-    for (const k in TOPICS) sess.startStufe[k] = state.topics[k].theta;
+    sess = { mode, count: 0, right: 0, rightRun: 0, log: [], xp: 0, start: Date.now(), startStufe: {}, runs: {} };
+    for (const k in TOPICS) { sess.startStufe[k] = state.topics[k].theta; sess.runs[k] = { right: 0, wrong: 0 }; }
     $('home').hidden = true; $('play').hidden = false; $('roundEnd').hidden = true; $('taskArea').hidden = false;
     nextItem();
   }
@@ -310,21 +310,32 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     const keys = Object.keys(TOPICS);
     const tk = sess.mode === 'mix' ? keys[sess.count % keys.length] : sess.mode;
     const t = state.topics[tk];
+    const run = sess.runs[tk];                   // Serien zählen pro Thema
     let p = 0.8, challenge = false;
-    if (sess.wrongRun >= 2) p = 0.92;            // Frust vermeiden
-    else if (sess.rightRun >= 5) p = 0.72;       // Langeweile vermeiden
-    if (sess.count % 7 === 6 && sess.wrongRun === 0) { p = 0.55; challenge = true; }
+    if (run.wrong >= 2) p = 0.92;                // Frust vermeiden
+    else if (run.right >= 5) p = 0.72;           // Langeweile vermeiden
+    if (sess.count % 7 === 6 && run.wrong === 0) { p = 0.55; challenge = true; }
     p = clamp(p + (Math.random() - .5) * .08, .5, .95);
     const d = clamp(t.theta - SCALE * Math.log(p / (1 - p)), 0, 100);
     item = Object.assign(TOPICS[tk].gen(d), { d, p: prob(t.theta, d), topic: tk, challenge });
     renderItem();
   }
 
+  // Zahl, Dezimalzahl, Bruch (3/4, −5/2) oder gemischte Zahl (1 1/2)
+  function parseNum(raw) {
+    let s = raw.trim().replace(/[’']/g, '').replace(/,/g, '.').replace(/[−–]/g, '-').replace(/\s*\/\s*/g, '/');
+    const num = '\\d*\\.?\\d+';
+    let m = s.match(new RegExp(`^(-?)(\\d+)\\s+(\\d+)/(\\d+)$`));
+    if (m) { const den = +m[4]; if (!den) return null; return (m[1] ? -1 : 1) * (+m[2] + +m[3] / den); }
+    s = s.replace(/\s/g, '');
+    m = s.match(new RegExp(`^(-?${num})/(-?${num})$`));
+    if (m) { const den = parseFloat(m[2]); if (!den) return null; return parseFloat(m[1]) / den; }
+    return new RegExp(`^-?${num}$`).test(s) ? parseFloat(s) : null;
+  }
   function check(raw) {
     if (item.kind === 'num') {
-      const s = raw.replace(/[\s'’]/g, '').replace(',', '.').replace('−', '-');
-      if (!/^-?\d*\.?\d+$/.test(s)) return null;
-      const v = parseFloat(s);
+      const v = parseNum(raw);
+      if (v === null) return null;
       return Math.abs(v - item.ans) < 1e-9 * Math.max(1, Math.abs(item.ans));
     }
     const s = raw.replace(/[\s₂₁₆]/g, '').toUpperCase().replace(/^0+(?=.)/, '');
@@ -336,12 +347,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     if (awaitingNext) { nextItem(); return; }
     const raw = $('ansInput').value;
     const ok = check(raw);
-    if (ok === null) { $('feedback').innerHTML = '<span class="ex">Bitte eine Zahl eingeben.</span>'; return; }
+    if (ok === null) { $('feedback').innerHTML = '<span class="ex">Bitte eine Zahl eingeben (auch als Bruch möglich, z. B. 3/4).</span>'; return; }
     const secs = (Date.now() - shownAt) / 1000;
-    const t = state.topics[item.topic];
-    // Schnell und richtig = 1, langsam und richtig sinkt bis 0.85, falsch = 0
+    const t = state.topics[item.topic], run = sess.runs[item.topic];
+    // Schnell und richtig = 1, langsam und richtig sinkt bis 0.75 (ab dreifacher Erwartungszeit), falsch = 0.
+    // 0.75 liegt unter dem Zielwert 0.8: Sehr langsame richtige Antworten heben die Stufe nicht mehr an.
     const expT = 4 + item.d * 0.12;
-    const score = ok ? (secs <= expT ? 1 : Math.max(0.85, 1 - 0.15 * (secs - expT) / (2 * expT))) : 0;
+    const score = ok ? (secs <= expT ? 1 : Math.max(0.75, 1 - 0.25 * (secs - expT) / (2 * expT))) : 0;
     const K = t.n < 6 ? 14 : Math.max(3, 10 / Math.sqrt(1 + (t.n - 6) / 10));
     const before = stufe(t.theta);
     t.theta = clamp(t.theta + K * (score - item.p), 0, 105);
@@ -351,11 +363,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     sess.count++;
     let gained = 0;
     if (ok) {
-      sess.right++; sess.rightRun++; sess.wrongRun = 0;
+      sess.right++; sess.rightRun++; run.right++; run.wrong = 0;
       gained = Math.round(5 + item.d / 8) * (item.challenge ? 2 : 1) + Math.min(sess.rightRun - 1, 10);
-    } else { sess.wrongRun++; sess.rightRun = 0; }
+    } else { sess.rightRun = 0; run.wrong++; run.right = 0; }
     state.xp += gained; sess.xp += gained;
-    sess.log.push({ d: item.d, ok, th: t.theta });
+    sess.log.push({ d: item.d, ok, th: t.theta, ch: item.challenge });
 
     const today = dayKey();
     state.days = { [today]: (state.days[today] || 0) + 1 };
@@ -385,7 +397,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
 
   function roundEnd() {
     awaitingNext = false; sess.roundPending = false;
-    const last = sess.log.slice(-ROUND), acc = Math.round(100 * last.filter(x => x.ok).length / last.length);
+    const last = sess.log.slice(-ROUND).filter(x => !x.ch), acc = Math.round(100 * last.filter(x => x.ok).length / Math.max(1, last.length));
     const rows = Object.keys(TOPICS).filter(k => sess.mode === 'mix' || k === sess.mode).map(k => {
       const a = stufe(sess.startStufe[k]), b = stufe(state.topics[k].theta);
       return `<div><span class="label">${TOPICS[k].name}</span><div class="v">${a === b ? 'Stufe ' + b : a + ' → ' + b}</div></div>`;
@@ -393,7 +405,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     $('taskArea').hidden = true;
     const re = $('roundEnd'); re.hidden = false;
     re.innerHTML = `<div class="task" style="padding-bottom:0"><span class="label">Runde ${sess.count / ROUND} geschafft</span><h2 style="font-size:32px">${acc >= 70 && acc <= 90 ? 'Genau im Flow.' : acc > 90 ? 'Zu leicht für dich. Es wird schwerer.' : 'Anspruchsvolle Runde. Es wird leichter.'}</h2></div>
-      <div class="summary"><div><span class="label">Treffer</span><div class="v">${acc} %</div></div><div><span class="label">XP</span><div class="v">+${sess.xp}</div></div>${rows}</div>
+      <div class="summary"><div><span class="label">Treffer ohne Herausf.</span><div class="v">${acc} %</div></div><div><span class="label">XP</span><div class="v">+${sess.xp}</div></div>${rows}</div>
       <div class="actions"><button class="btn" id="moreBtn" type="button">Noch eine Runde</button><button class="btn ghost" id="homeBtn" type="button">Themenwahl</button></div>`;
     sess.xp = 0;
     for (const k in TOPICS) sess.startStufe[k] = state.topics[k].theta;
@@ -431,7 +443,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
   }
 
   function renderSide() {
-    const last = sess.log.slice(-10);
+    const last = sess.log.filter(x => !x.ch).slice(-10);   // Herausforderungen zählen nicht zur Flow-Messung
     const pill = $('zonePill');
     if (last.length < 5) { pill.className = 'pill'; pill.textContent = 'Messung läuft'; $('gMark').style.left = '80%'; }
     else {
