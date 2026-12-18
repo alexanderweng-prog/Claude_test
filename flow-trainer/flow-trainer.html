@@ -75,6 +75,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
 .progress i.ok { background: var(--ok); } .progress i.bad { background: var(--bad); } .progress i.now { background: var(--ink); }
 .task { padding-block: 34px 22px; display: flex; flex-direction: column; gap: 8px; }
 .task .q { font-family: var(--f-mono); font-weight: 700; font-size: clamp(30px, 7vw, 54px); line-height: 1.1; overflow-wrap: anywhere; }
+.task .q.long { font-size: clamp(20px, 5.4vw, 44px); }
 .answer { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
 .field { flex: 1 1 200px; display: flex; align-items: center; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); min-width: 0; }
 .field:focus-within { border-color: var(--accent); }
@@ -275,10 +276,58 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     return { label: 'Binär addieren', q: `${bin(a)} + ${bin(b)}`, unit: '₂', ans: bin(a + b), kind: 'str', ex: `${a} + ${b} = ${a + b} = ${bin(a + b)}₂`, im: 'numeric' };
   }
 
+  // Gleichungen: Lösung x wird zuerst gewählt, dann die Gleichung darum gebaut
+  const nz = (a, b) => { let v; do v = R(a, b); while (v === 0); return v; };
+  const kx = k => k === 1 ? 'x' : k === -1 ? '−x' : fmt(k) + 'x';
+  const lin = (k, c) => c === 0 ? kx(k) : `${kx(k)} ${c < 0 ? '−' : '+'} ${fmt(Math.abs(c))}`;
+  const sgn = c => `${c < 0 ? '−' : '+'} ${fmt(Math.abs(c))}`;
+  function genGleichungen(d) {
+    let q, x, ex, show;
+    if (d < 12) { x = R(1, 15); const a = R(1, 15); q = `x + ${a} = ${x + a}`; ex = `| − ${a} → x = ${x + a} − ${a} = ${x}`; }
+    else if (d < 22) {
+      x = R(1, 20); const a = R(2, 15);
+      if (Math.random() < .5) { q = `x − ${a} = ${x - a}`; ex = `| + ${a} → x = ${fmt(x - a)} + ${a} = ${x}`; }
+      else { q = `${a} + x = ${x + a}`; ex = `| − ${a} → x = ${x + a} − ${a} = ${x}`; }
+    } else if (d < 32) {
+      x = R(2, 12); const a = R(2, 9);
+      if (Math.random() < .5) { q = `${a}x = ${a * x}`; ex = `| : ${a} → x = ${a * x} : ${a} = ${x}`; }
+      else { const b = x * a; x = b; q = `x : ${a} = ${b / a}`; ex = `| · ${a} → x = ${b / a} · ${a} = ${b}`; }
+    } else if (d < 42) {
+      x = R(1, 10); const a = R(2, 9), b = R(1, 20), c = a * x + b;
+      q = `${a}x + ${b} = ${c}`; ex = `| − ${b} → ${a}x = ${c - b} | : ${a} → x = ${x}`;
+    } else if (d < 52) {
+      x = nz(-10, 10); const a = R(2, 9), b = nz(-20, 20), c = a * x + b;
+      q = `${lin(a, b)} = ${fmt(c)}`; ex = `| ${b > 0 ? '−' : '+'} ${Math.abs(b)} → ${a}x = ${fmt(c - b)} | : ${a} → x = ${fmt(x)}`;
+    } else if (d < 62) {
+      x = nz(-10, 10); const c = R(1, 6), a = c + R(1, 6), b = nz(-15, 15), e = (a - c) * x + b;
+      q = `${lin(a, b)} = ${lin(c, e)}`;
+      ex = `| − ${kx(c)} → ${lin(a - c, b)} = ${fmt(e)} | ${b > 0 ? '−' : '+'} ${Math.abs(b)} → ${kx(a - c)} = ${fmt(e - b)}` + (a - c > 1 ? ` | : ${a - c} → x = ${fmt(x)}` : '');
+    } else if (d < 72) {
+      x = nz(-10, 10); const a = R(2, 7), b = nz(-9, 9), c = a * (x + b);
+      q = `${a}(${lin(1, b)}) = ${fmt(c)}`; ex = `Klammer auflösen: ${lin(a, a * b)} = ${fmt(c)} → ${a}x = ${fmt(c - a * b)} → x = ${fmt(x)}`;
+    } else if (d < 82) {
+      x = nz(-10, 10); const a = R(3, 8), b = nz(-6, 6), c = R(1, a - 1), e = a * (x - b) - c * x;
+      q = `${a}(${lin(1, -b)}) = ${lin(c, e)}`;
+      ex = `Klammer auflösen: ${lin(a, -a * b)} = ${lin(c, e)} | − ${kx(c)} → ${lin(a - c, -a * b)} = ${fmt(e)} | ${-a * b > 0 ? '−' : '+'} ${Math.abs(a * b)} → ${kx(a - c)} = ${fmt(e + a * b)}` + (a - c > 1 ? ` | : ${a - c} → x = ${fmt(x)}` : '');
+    } else if (d < 91) {
+      // Lösung ist ein Bruch oder eine Dezimalzahl
+      let a, b; do { a = R(2, 9); b = nz(-30, 30); } while (b % a === 0);
+      const c = nz(-12, 12); x = b / a;
+      const g = (m, n) => n ? g(n, m % n) : Math.abs(m), k = g(a, b), fr = `${fmt(b / k)}/${a / k}`;
+      show = fr; q = `${lin(a, c)} = ${fmt(b + c)}`; ex = `${lin(a, c)} = ${fmt(b + c)} | ${c > 0 ? '−' : '+'} ${Math.abs(c)} → ${a}x = ${fmt(b)} → x = ${fmt(b)}/${a}` + (k > 1 ? ` = ${fr}` : '');
+    } else {
+      x = nz(-8, 8); const a = R(2, 7), b = nz(-6, 6), c = R(1, a - 1), dd = nz(-6, 6), e = a * (x + b) - c * (x - dd);
+      q = `${a}(${lin(1, b)}) − ${c === 1 ? '' : c}(${lin(1, -dd)}) = ${fmt(e)}`;
+      ex = `Klammern auflösen: ${lin(a, a * b)} − ${kx(c)} ${sgn(c * dd)} = ${fmt(e)} → ${lin(a - c, a * b + c * dd)} = ${fmt(e)}` + (a - c === 1 ? ` | ${a * b + c * dd > 0 ? '−' : '+'} ${Math.abs(a * b + c * dd)} → x = ${fmt(x)}` : ` → ${kx(a - c)} = ${fmt(e - a * b - c * dd)} | : ${a - c} → x = ${fmt(x)}`);
+    }
+    q = q.split(' = ').map(t => t.replace(/ /g, '\u00a0')).join(' = ');
+    return { label: d >= 82 && d < 91 ? 'Löse nach x auf (Bruch oder Dezimalzahl)' : 'Löse nach x auf', q, unit: '', ans: x, show, kind: 'num', ex, im: 'text' };
+  }
   const TOPICS = {
     rechnen: { name: 'Kopfrechnen', fach: 'Mathematik', gen: genRechnen },
     einheiten: { name: 'Einheiten umrechnen', fach: 'Natur und Technik', gen: genEinheiten },
-    binaer: { name: 'Zahlensysteme', fach: 'Medien und Informatik', gen: genBinaer }
+    binaer: { name: 'Zahlensysteme', fach: 'Medien und Informatik', gen: genBinaer },
+    gleichungen: { name: 'Gleichungen lösen', fach: 'Mathematik', gen: genGleichungen }
   };
 
   // ---------- Speicher ----------
@@ -385,7 +434,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
       $('feedback').innerHTML = `<span class="ok">Richtig. +${gained} XP${sess.rightRun >= 3 ? ` · ${sess.rightRun} in Folge` : ''}.${up}</span>`;
     } else {
       card.classList.add('shake');
-      $('feedback').innerHTML = `<span class="bad">Richtig wäre: ${esc(item.kind === 'num' ? fmt(item.ans) : item.ans)}${item.unit ? ' ' + esc(item.unit) : ''}</span><br><span class="ex">${esc(item.ex || '')}</span>`;
+      $('feedback').innerHTML = `<span class="bad">Richtig wäre: ${esc(item.show || (item.kind === 'num' ? fmt(item.ans) : item.ans))}${item.unit ? ' ' + esc(item.unit) : ''}</span><br><span class="ex">${esc(item.ex || '')}</span>`;
     }
     renderStats(); renderSide(); renderProgress(true, ok);
 
@@ -420,6 +469,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     $('tPills').innerHTML = item.challenge ? '<span class="pill challenge">Herausforderung · doppelte XP</span>' : '';
     $('tLabel').textContent = item.label;
     $('tQ').textContent = item.q;
+    $('tQ').classList.toggle('long', item.q.length > 14);
     $('tUnit').textContent = item.unit || '';
     const inp = $('ansInput');
     inp.value = ''; inp.disabled = false; inp.inputMode = item.im || 'decimal';
@@ -484,7 +534,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
         <div class="bar"><i style="width:${within}%"></i></div></button>`;
     }
     h += `<button class="topic mix" type="button" data-mode="mix"><span class="label">Alle Fächer</span><h3>Gemischt</h3>
-      <span>Die drei Themen im Wechsel. Jedes Thema behält seine eigene Stufe.</span></button>`;
+      <span>Alle Themen im Wechsel. Jedes Thema behält seine eigene Stufe.</span></button>`;
     $('topicList').innerHTML = h;
     $('topicList').querySelectorAll('.topic').forEach(b => b.onclick = () => startSession(b.dataset.mode));
   }
