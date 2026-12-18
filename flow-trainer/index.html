@@ -79,6 +79,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
 .progress i.ok { background: var(--ok); } .progress i.bad { background: var(--bad); } .progress i.now { background: var(--ink); }
 .task { padding-block: 34px 22px; display: flex; flex-direction: column; gap: 8px; }
 .task .q { font-family: var(--f-mono); font-weight: 700; font-size: clamp(30px, 7vw, 54px); line-height: 1.1; overflow-wrap: anywhere; }
+.task .q.long { font-size: clamp(20px, 5.4vw, 44px); }
 .answer { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
 .field { flex: 1 1 200px; display: flex; align-items: center; border: 2px solid var(--line); border-radius: 12px; background: var(--bg); min-width: 0; }
 .field:focus-within { border-color: var(--accent); }
@@ -178,7 +179,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
 
       <aside class="side">
         <div class="card">
-          <div class="zone"><span class="label">Trefferquote (letzte 10)</span><span class="pill" id="zonePill">Messung läuft</span></div>
+          <div class="zone"><span class="label">Trefferquote (letzte 10, ohne Herausforderungen)</span><span class="pill" id="zonePill">Messung läuft</span></div>
           <div class="gauge"><div class="band"></div><div class="mark" id="gMark" style="left:80%"></div></div>
           <div class="gscale"><span>0 %</span><span>Flow-Zone 70–90 %</span><span>100 %</span></div>
         </div>
@@ -279,10 +280,144 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     return { label: 'Binär addieren', q: `${bin(a)} + ${bin(b)}`, unit: '₂', ans: bin(a + b), kind: 'str', ex: `${a} + ${b} = ${a + b} = ${bin(a + b)}₂`, im: 'numeric' };
   }
 
+  // Gleichungen: Lösung x wird zuerst gewählt, dann die Gleichung darum gebaut
+  const nz = (a, b) => { let v; do v = R(a, b); while (v === 0); return v; };
+  const kx = k => k === 1 ? 'x' : k === -1 ? '−x' : fmt(k) + 'x';
+  const lin = (k, c) => c === 0 ? kx(k) : `${kx(k)} ${c < 0 ? '−' : '+'} ${fmt(Math.abs(c))}`;
+  const sgn = c => `${c < 0 ? '−' : '+'} ${fmt(Math.abs(c))}`;
+  function genGleichungen(d) {
+    let q, x, ex, show;
+    if (d < 12) { x = R(1, 15); const a = R(1, 15); q = `x + ${a} = ${x + a}`; ex = `| − ${a} → x = ${x + a} − ${a} = ${x}`; }
+    else if (d < 22) {
+      x = R(1, 20); const a = R(2, 15);
+      if (Math.random() < .5) { q = `x − ${a} = ${x - a}`; ex = `| + ${a} → x = ${fmt(x - a)} + ${a} = ${x}`; }
+      else { q = `${a} + x = ${x + a}`; ex = `| − ${a} → x = ${x + a} − ${a} = ${x}`; }
+    } else if (d < 32) {
+      x = R(2, 12); const a = R(2, 9);
+      if (Math.random() < .5) { q = `${a}x = ${a * x}`; ex = `| : ${a} → x = ${a * x} : ${a} = ${x}`; }
+      else { const b = x * a; x = b; q = `x : ${a} = ${b / a}`; ex = `| · ${a} → x = ${b / a} · ${a} = ${b}`; }
+    } else if (d < 42) {
+      x = R(1, 10); const a = R(2, 9), b = R(1, 20), c = a * x + b;
+      q = `${a}x + ${b} = ${c}`; ex = `| − ${b} → ${a}x = ${c - b} | : ${a} → x = ${x}`;
+    } else if (d < 52) {
+      x = nz(-10, 10); const a = R(2, 9), b = nz(-20, 20), c = a * x + b;
+      q = `${lin(a, b)} = ${fmt(c)}`; ex = `| ${b > 0 ? '−' : '+'} ${Math.abs(b)} → ${a}x = ${fmt(c - b)} | : ${a} → x = ${fmt(x)}`;
+    } else if (d < 62) {
+      x = nz(-10, 10); const c = R(1, 6), a = c + R(1, 6), b = nz(-15, 15), e = (a - c) * x + b;
+      q = `${lin(a, b)} = ${lin(c, e)}`;
+      ex = `| − ${kx(c)} → ${lin(a - c, b)} = ${fmt(e)} | ${b > 0 ? '−' : '+'} ${Math.abs(b)} → ${kx(a - c)} = ${fmt(e - b)}` + (a - c > 1 ? ` | : ${a - c} → x = ${fmt(x)}` : '');
+    } else if (d < 72) {
+      x = nz(-10, 10); const a = R(2, 7), b = nz(-9, 9), c = a * (x + b);
+      q = `${a}(${lin(1, b)}) = ${fmt(c)}`; ex = `Klammer auflösen: ${lin(a, a * b)} = ${fmt(c)} → ${a}x = ${fmt(c - a * b)} → x = ${fmt(x)}`;
+    } else if (d < 82) {
+      x = nz(-10, 10); const a = R(3, 8), b = nz(-6, 6), c = R(1, a - 1), e = a * (x - b) - c * x;
+      q = `${a}(${lin(1, -b)}) = ${lin(c, e)}`;
+      ex = `Klammer auflösen: ${lin(a, -a * b)} = ${lin(c, e)} | − ${kx(c)} → ${lin(a - c, -a * b)} = ${fmt(e)} | ${-a * b > 0 ? '−' : '+'} ${Math.abs(a * b)} → ${kx(a - c)} = ${fmt(e + a * b)}` + (a - c > 1 ? ` | : ${a - c} → x = ${fmt(x)}` : '');
+    } else if (d < 91) {
+      // Lösung ist ein Bruch oder eine Dezimalzahl
+      let a, b; do { a = R(2, 9); b = nz(-30, 30); } while (b % a === 0);
+      const c = nz(-12, 12); x = b / a;
+      const g = (m, n) => n ? g(n, m % n) : Math.abs(m), k = g(a, b), fr = `${fmt(b / k)}/${a / k}`;
+      show = fr; q = `${lin(a, c)} = ${fmt(b + c)}`; ex = `${lin(a, c)} = ${fmt(b + c)} | ${c > 0 ? '−' : '+'} ${Math.abs(c)} → ${a}x = ${fmt(b)} → x = ${fmt(b)}/${a}` + (k > 1 ? ` = ${fr}` : '');
+    } else {
+      x = nz(-8, 8); const a = R(2, 7), b = nz(-6, 6), c = R(1, a - 1), dd = nz(-6, 6), e = a * (x + b) - c * (x - dd);
+      q = `${a}(${lin(1, b)}) − ${c === 1 ? '' : c}(${lin(1, -dd)}) = ${fmt(e)}`;
+      ex = `Klammern auflösen: ${lin(a, a * b)} − ${kx(c)} ${sgn(c * dd)} = ${fmt(e)} → ${lin(a - c, a * b + c * dd)} = ${fmt(e)}` + (a - c === 1 ? ` | ${a * b + c * dd > 0 ? '−' : '+'} ${Math.abs(a * b + c * dd)} → x = ${fmt(x)}` : ` → ${kx(a - c)} = ${fmt(e - a * b - c * dd)} | : ${a - c} → x = ${fmt(x)}`);
+    }
+    q = q.split(' = ').map(t => t.replace(/ /g, '\u00a0')).join(' = ');
+    return { label: d >= 82 && d < 91 ? 'Löse nach x auf (Bruch oder Dezimalzahl)' : 'Löse nach x auf', q, unit: '', ans: x, show, kind: 'num', ex, im: 'text', tf: 1.5 };
+  }
+  // ---------- Brüche: Antworten als {n, d}, immer vollständig gekürzt ----------
+  const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+  const lcm = (a, b) => a / gcd(a, b) * b;
+  const F = (n, d) => { const k = gcd(n, d) || 1; let N = n / k, D = d / k; if (D < 0) { N = -N; D = -D; } return { n: N, d: D }; };
+  const fs = f => f.d === 1 ? fmt(f.n) : `${fmt(f.n)}/${f.d}`;
+  const ms = f => f.d > 1 && Math.abs(f.n) > f.d ? `${fmt(Math.trunc(f.n / f.d))}\u00a0${Math.abs(f.n) % f.d}/${f.d}` : fs(f);
+  const showF = f => ms(f) !== fs(f) ? `${fs(f)} = ${ms(f)}` : fs(f);
+  // Rest des Lösungswegs: ungekürztes Ergebnis → gekürzt → gemischte Zahl
+  const tail = (n, d) => { const f = F(n, d); let t = `${fmt(n)}/${d}`; if (f.n !== n || f.d !== d) t += ` = ${fs(f)}`; if (ms(f) !== fs(f)) t += ` = ${ms(f)}`; return t; };
+  const prop = (lo, hi) => { let a, b; do { b = R(lo, hi); a = R(1, b - 1); } while (gcd(a, b) !== 1); return { n: a, d: b }; };
+  const mix = (w, f) => ({ n: w * f.d + f.n, d: f.d });
+  function genBrueche(d) {
+    let q, ans, ex, label = 'Rechne, Ergebnis vollständig gekürzt', den;
+    if (d < 10) {
+      const f = prop(2, 6), k = R(2, 5); den = f.d * k;
+      label = `Erweitere auf den Nenner ${den}`; q = `${fs(f)}`; ans = { n: f.n * k, d: den };
+      ex = `Zähler und Nenner · ${k}: ${f.n}·${k} / ${f.d}·${k} = ${ans.n}/${den}`;
+    } else if (d < 20) {
+      const f = prop(2, 9), k = R(2, d < 15 ? 5 : 9);
+      label = 'Kürze vollständig'; q = `${f.n * k}/${f.d * k}`; ans = f;
+      ex = `Grösster gemeinsamer Teiler ${k}: ${f.n * k}:${k} / ${f.d * k}:${k} = ${fs(f)}`;
+    } else if (d < 30) {
+      const b = R(3, 12); let a1 = R(1, b - 1), a2 = R(1, b - 1);
+      const add = Math.random() < .5 || a1 === a2; if (!add && a1 < a2) [a1, a2] = [a2, a1];
+      const n = add ? a1 + a2 : a1 - a2;
+      q = `${a1}/${b} ${add ? '+' : '−'} ${a2}/${b}`; ans = F(n, b);
+      ex = `Gleicher Nenner: Zähler ${add ? 'addieren' : 'subtrahieren'}, Nenner bleibt → ${tail(n, b)}`;
+    } else if (d < 40) {
+      const f = prop(2, 8), m = R(2, 12) * f.d;
+      label = 'Berechne'; q = `${fs(f)} von ${m}`; ans = F(m / f.d * f.n, 1);
+      ex = `${m} : ${f.d} = ${m / f.d}, dann · ${f.n} = ${ans.n}`;
+    } else if (d < 50) {
+      const b = R(2, 6), k = R(2, 4), D = b * k, f1 = prop(b, b), f2 = prop(D, D);
+      let n1 = f1.n * k, n2 = f2.n, add = Math.random() < .5 || n1 === n2;
+      let A = `${fs(f1)}`, B = `${fs(f2)}`;
+      if (!add && n1 < n2) { [n1, n2] = [n2, n1]; [A, B] = [B, A]; }
+      const n = add ? n1 + n2 : n1 - n2;
+      q = `${A} ${add ? '+' : '−'} ${B}`; ans = F(n, D);
+      ex = `Hauptnenner ${D}: ${n1}/${D} ${add ? '+' : '−'} ${n2}/${D} = ${tail(n, D)}`;
+    } else if (d < 60) {
+      const f1 = prop(2, 9), f2 = prop(2, 9);
+      q = `${fs(f1)} · ${fs(f2)}`; ans = F(f1.n * f2.n, f1.d * f2.d);
+      ex = `Zähler · Zähler, Nenner · Nenner: ${f1.n}·${f2.n} / ${f1.d}·${f2.d} = ${tail(f1.n * f2.n, f1.d * f2.d)}`;
+    } else if (d < 70) {
+      let f1, f2; do { f1 = prop(2, 9); f2 = prop(2, 9); } while (f1.d % f2.d === 0 || f2.d % f1.d === 0);
+      const L = lcm(f1.d, f2.d); let n1 = f1.n * L / f1.d, n2 = f2.n * L / f2.d, A = fs(f1), B = fs(f2);
+      const add = Math.random() < .5 || n1 === n2; if (!add && n1 < n2) { [n1, n2] = [n2, n1]; [A, B] = [B, A]; }
+      const n = add ? n1 + n2 : n1 - n2;
+      q = `${A} ${add ? '+' : '−'} ${B}`; ans = F(n, L);
+      ex = `Hauptnenner ${L}: ${n1}/${L} ${add ? '+' : '−'} ${n2}/${L} = ${tail(n, L)}`;
+    } else if (d < 80) {
+      const f1 = prop(2, 9), f2 = prop(2, 9);
+      q = `${fs(f1)} : ${fs(f2)}`; ans = F(f1.n * f2.d, f1.d * f2.n);
+      ex = `Mit dem Kehrwert multiplizieren: ${fs(f1)} · ${f2.d}/${f2.n} = ${tail(f1.n * f2.d, f1.d * f2.n)}`;
+    } else if (d < 90) {
+      let m1 = mix(R(1, 4), prop(2, 6)), m2 = mix(R(1, 3), prop(2, 6));
+      let add = Math.random() < .5;
+      if (m1.n * m2.d === m2.n * m1.d) add = true;
+      else if (!add && m1.n * m2.d < m2.n * m1.d) [m1, m2] = [m2, m1];   // grössere Zahl zuerst
+      const L = lcm(m1.d, m2.d), n1 = m1.n * L / m1.d, n2 = m2.n * L / m2.d, n = add ? n1 + n2 : n1 - n2;
+      q = `${ms(m1)} ${add ? '+' : '−'} ${ms(m2)}`; ans = F(n, L);
+      ex = `Unechte Brüche: ${fs(m1)} ${add ? '+' : '−'} ${fs(m2)} → Hauptnenner ${L}: ${n1}/${L} ${add ? '+' : '−'} ${n2}/${L} = ${tail(n, L)}`;
+    } else if (Math.random() < .5) {
+      const m = mix(R(1, 3), prop(2, 5)), f = prop(2, 9), div = Math.random() < .5;
+      const n = div ? m.n * f.d : m.n * f.n, dd = div ? m.d * f.n : m.d * f.d;
+      q = `${ms(m)} ${div ? ':' : '·'} ${fs(f)}`; ans = F(n, dd);
+      ex = `Unechter Bruch: ${fs(m)}${div ? ` · Kehrwert ${f.d}/${f.n}` : ` · ${fs(f)}`} = ${tail(n, dd)}`;
+    } else {
+      let f1, f2; do { f1 = prop(2, 6); f2 = prop(2, 6); } while (f1.d === f2.d);
+      const f3 = prop(2, 9), L = lcm(f1.d, f2.d), s1 = f1.n * L / f1.d + f2.n * L / f2.d;
+      q = `(${fs(f1)} + ${fs(f2)}) · ${fs(f3)}`; ans = F(s1 * f3.n, L * f3.d);
+      ex = `Zuerst die Klammer: ${tail(s1, L)}, dann · ${fs(f3)} = ${tail(s1 * f3.n, L * f3.d)}`;
+    }
+    return { label, q, ans: ans.n / ans.d, fr: ans, den, show: showF(ans), kind: 'frac', ex, im: 'text', tf: 2 };
+  }
+  // Bruch-Eingabe lesen: 3/4, −5/2, 1 1/2 oder ganze Zahl. Gibt {n, d, r} zurück (r = Zähler, der gekürzt sein muss)
+  function parseFrac(raw) {
+    const s = raw.trim().replace(/[−–]/g, '-').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ');
+    let m = s.match(/^(-?)(\d+) (\d+)\/(\d+)$/);
+    if (m) { const w = +m[2], r = +m[3], d = +m[4]; if (!d) return null; return { n: (m[1] ? -1 : 1) * (w * d + r), d, r }; }
+    m = s.match(/^(-?\d+)\/(-?\d+)$/);
+    if (m) { let n = +m[1], d = +m[2]; if (!d) return null; if (d < 0) { n = -n; d = -d; } return { n, d, r: n }; }
+    if (/^-?\d+$/.test(s)) return { n: +s, d: 1, r: 0 };
+    return null;
+  }
   const TOPICS = {
     rechnen: { name: 'Kopfrechnen', fach: 'Mathematik', gen: genRechnen },
     einheiten: { name: 'Einheiten umrechnen', fach: 'Natur und Technik', gen: genEinheiten },
-    binaer: { name: 'Zahlensysteme', fach: 'Medien und Informatik', gen: genBinaer }
+    binaer: { name: 'Zahlensysteme', fach: 'Medien und Informatik', gen: genBinaer },
+    gleichungen: { name: 'Gleichungen lösen', fach: 'Mathematik', gen: genGleichungen },
+    brueche: { name: 'Brüche', fach: 'Mathematik', gen: genBrueche }
   };
 
   // ---------- Speicher ----------
@@ -303,8 +438,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
   let sess = null, item = null, shownAt = 0, awaitingNext = false, breakShown = false;
 
   function startSession(mode) {
-    sess = { mode, count: 0, right: 0, rightRun: 0, wrongRun: 0, log: [], xp: 0, start: Date.now(), startStufe: {} };
-    for (const k in TOPICS) sess.startStufe[k] = state.topics[k].theta;
+    sess = { mode, count: 0, right: 0, rightRun: 0, log: [], xp: 0, start: Date.now(), startStufe: {}, runs: {} };
+    for (const k in TOPICS) { sess.startStufe[k] = state.topics[k].theta; sess.runs[k] = { right: 0, wrong: 0 }; }
     $('home').hidden = true; $('play').hidden = false; $('roundEnd').hidden = true; $('taskArea').hidden = false;
     nextItem();
   }
@@ -314,21 +449,41 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     const keys = Object.keys(TOPICS);
     const tk = sess.mode === 'mix' ? keys[sess.count % keys.length] : sess.mode;
     const t = state.topics[tk];
+    const run = sess.runs[tk];                   // Serien zählen pro Thema
     let p = 0.8, challenge = false;
-    if (sess.wrongRun >= 2) p = 0.92;            // Frust vermeiden
-    else if (sess.rightRun >= 5) p = 0.72;       // Langeweile vermeiden
-    if (sess.count % 7 === 6 && sess.wrongRun === 0) { p = 0.55; challenge = true; }
+    if (run.wrong >= 2) p = 0.92;                // Frust vermeiden
+    else if (run.right >= 5) p = 0.72;           // Langeweile vermeiden
+    if (sess.count % 7 === 6 && run.wrong === 0) { p = 0.55; challenge = true; }
     p = clamp(p + (Math.random() - .5) * .08, .5, .95);
     const d = clamp(t.theta - SCALE * Math.log(p / (1 - p)), 0, 100);
     item = Object.assign(TOPICS[tk].gen(d), { d, p: prob(t.theta, d), topic: tk, challenge });
     renderItem();
   }
 
+  // Zahl, Dezimalzahl, Bruch (3/4, −5/2) oder gemischte Zahl (1 1/2)
+  function parseNum(raw) {
+    let s = raw.trim().replace(/[’']/g, '').replace(/,/g, '.').replace(/[−–]/g, '-').replace(/\s*\/\s*/g, '/');
+    const num = '\\d*\\.?\\d+';
+    let m = s.match(new RegExp(`^(-?)(\\d+)\\s+(\\d+)/(\\d+)$`));
+    if (m) { const den = +m[4]; if (!den) return null; return (m[1] ? -1 : 1) * (+m[2] + +m[3] / den); }
+    s = s.replace(/\s/g, '');
+    m = s.match(new RegExp(`^(-?${num})/(-?${num})$`));
+    if (m) { const den = parseFloat(m[2]); if (!den) return null; return parseFloat(m[1]) / den; }
+    return new RegExp(`^-?${num}$`).test(s) ? parseFloat(s) : null;
+  }
+  // Rückgabe: true / false, null = keine gültige Eingabe, Text = Hinweis, ohne Wertung nochmals versuchen
   function check(raw) {
+    if (item.kind === 'frac') {
+      const f = parseFrac(raw);
+      if (!f) return 'Bitte als Bruch eingeben, z. B. 3/4, 7/4 oder 1 3/4.';
+      if (f.n * item.fr.d !== item.fr.n * f.d) return false;
+      if (item.den) return f.d === item.den ? true : `Der Wert stimmt. Schreibe den Bruch mit dem Nenner ${item.den}.`;
+      if (f.d > 1 && gcd(f.r, f.d) !== 1) return 'Der Wert stimmt, aber der Bruch ist noch nicht vollständig gekürzt.';
+      return true;
+    }
     if (item.kind === 'num') {
-      const s = raw.replace(/[\s'’]/g, '').replace(',', '.').replace('−', '-');
-      if (!/^-?\d*\.?\d+$/.test(s)) return null;
-      const v = parseFloat(s);
+      const v = parseNum(raw);
+      if (v === null) return null;
       return Math.abs(v - item.ans) < 1e-9 * Math.max(1, Math.abs(item.ans));
     }
     const s = raw.replace(/[\s₂₁₆]/g, '').toUpperCase().replace(/^0+(?=.)/, '');
@@ -340,12 +495,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     if (awaitingNext) { nextItem(); return; }
     const raw = $('ansInput').value;
     const ok = check(raw);
-    if (ok === null) { $('feedback').innerHTML = '<span class="ex">Bitte eine Zahl eingeben.</span>'; return; }
+    if (typeof ok === 'string') { $('feedback').innerHTML = `<span class="ex">${esc(ok)}</span>`; $('ansInput').select(); return; }
+    if (ok === null) { $('feedback').innerHTML = '<span class="ex">Bitte eine Zahl eingeben (auch als Bruch möglich, z. B. 3/4).</span>'; return; }
     const secs = (Date.now() - shownAt) / 1000;
-    const t = state.topics[item.topic];
-    // Schnell und richtig = 1, langsam und richtig sinkt bis 0.85, falsch = 0
-    const expT = 4 + item.d * 0.12;
-    const score = ok ? (secs <= expT ? 1 : Math.max(0.85, 1 - 0.15 * (secs - expT) / (2 * expT))) : 0;
+    const t = state.topics[item.topic], run = sess.runs[item.topic];
+    // Schnell und richtig = 1, langsam und richtig sinkt bis 0.75 (ab dreifacher Erwartungszeit), falsch = 0.
+    // 0.75 liegt unter dem Zielwert 0.8: Sehr langsame richtige Antworten heben die Stufe nicht mehr an.
+    const expT = (4 + item.d * 0.12) * (item.tf || 1);   // tf: Zeitfaktor pro Thema
+    const score = ok ? (secs <= expT ? 1 : Math.max(0.75, 1 - 0.25 * (secs - expT) / (2 * expT))) : 0;
     const K = t.n < 6 ? 14 : Math.max(3, 10 / Math.sqrt(1 + (t.n - 6) / 10));
     const before = stufe(t.theta);
     t.theta = clamp(t.theta + K * (score - item.p), 0, 105);
@@ -355,11 +512,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     sess.count++;
     let gained = 0;
     if (ok) {
-      sess.right++; sess.rightRun++; sess.wrongRun = 0;
+      sess.right++; sess.rightRun++; run.right++; run.wrong = 0;
       gained = Math.round(5 + item.d / 8) * (item.challenge ? 2 : 1) + Math.min(sess.rightRun - 1, 10);
-    } else { sess.wrongRun++; sess.rightRun = 0; }
+    } else { sess.rightRun = 0; run.wrong++; run.right = 0; }
     state.xp += gained; sess.xp += gained;
-    sess.log.push({ d: item.d, ok, th: t.theta });
+    sess.log.push({ d: item.d, ok, th: t.theta, ch: item.challenge });
 
     const today = dayKey();
     state.days = { [today]: (state.days[today] || 0) + 1 };
@@ -377,7 +534,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
       $('feedback').innerHTML = `<span class="ok">Richtig. +${gained} XP${sess.rightRun >= 3 ? ` · ${sess.rightRun} in Folge` : ''}.${up}</span>`;
     } else {
       card.classList.add('shake');
-      $('feedback').innerHTML = `<span class="bad">Richtig wäre: ${esc(item.kind === 'num' ? fmt(item.ans) : item.ans)}${item.unit ? ' ' + esc(item.unit) : ''}</span><br><span class="ex">${esc(item.ex || '')}</span>`;
+      $('feedback').innerHTML = `<span class="bad">Richtig wäre: ${esc(item.show || (item.kind === 'num' ? fmt(item.ans) : item.ans))}${item.unit ? ' ' + esc(item.unit) : ''}</span><br><span class="ex">${esc(item.ex || '')}</span>`;
     }
     renderStats(); renderSide(); renderProgress(true, ok);
 
@@ -389,7 +546,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
 
   function roundEnd() {
     awaitingNext = false; sess.roundPending = false;
-    const last = sess.log.slice(-ROUND), acc = Math.round(100 * last.filter(x => x.ok).length / last.length);
+    const last = sess.log.slice(-ROUND).filter(x => !x.ch), acc = Math.round(100 * last.filter(x => x.ok).length / Math.max(1, last.length));
     const rows = Object.keys(TOPICS).filter(k => sess.mode === 'mix' || k === sess.mode).map(k => {
       const a = stufe(sess.startStufe[k]), b = stufe(state.topics[k].theta);
       return `<div><span class="label">${TOPICS[k].name}</span><div class="v">${a === b ? 'Stufe ' + b : a + ' → ' + b}</div></div>`;
@@ -397,7 +554,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     $('taskArea').hidden = true;
     const re = $('roundEnd'); re.hidden = false;
     re.innerHTML = `<div class="task" style="padding-bottom:0"><span class="label">Runde ${sess.count / ROUND} geschafft</span><h2 style="font-size:32px">${acc >= 70 && acc <= 90 ? 'Genau im Flow.' : acc > 90 ? 'Zu leicht für dich. Es wird schwerer.' : 'Anspruchsvolle Runde. Es wird leichter.'}</h2></div>
-      <div class="summary"><div><span class="label">Treffer</span><div class="v">${acc} %</div></div><div><span class="label">XP</span><div class="v">+${sess.xp}</div></div>${rows}</div>
+      <div class="summary"><div><span class="label">Treffer ohne Herausf.</span><div class="v">${acc} %</div></div><div><span class="label">XP</span><div class="v">+${sess.xp}</div></div>${rows}</div>
       <div class="actions"><button class="btn" id="moreBtn" type="button">Noch eine Runde</button><button class="btn ghost" id="homeBtn" type="button">Themenwahl</button></div>`;
     sess.xp = 0;
     for (const k in TOPICS) sess.startStufe[k] = state.topics[k].theta;
@@ -412,6 +569,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     $('tPills').innerHTML = item.challenge ? '<span class="pill challenge">Herausforderung · doppelte XP</span>' : '';
     $('tLabel').textContent = item.label;
     $('tQ').textContent = item.q;
+    $('tQ').classList.toggle('long', item.q.length > 14);
     $('tUnit').textContent = item.unit || '';
     const inp = $('ansInput');
     inp.value = ''; inp.disabled = false; inp.inputMode = item.im || 'decimal';
@@ -435,7 +593,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
   }
 
   function renderSide() {
-    const last = sess.log.slice(-10);
+    const last = sess.log.filter(x => !x.ch).slice(-10);   // Herausforderungen zählen nicht zur Flow-Messung
     const pill = $('zonePill');
     if (last.length < 5) { pill.className = 'pill'; pill.textContent = 'Messung läuft'; $('gMark').style.left = '80%'; }
     else {
@@ -476,7 +634,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
         <div class="bar"><i style="width:${within}%"></i></div></button>`;
     }
     h += `<button class="topic mix" type="button" data-mode="mix"><span class="label">Alle Fächer</span><h3>Gemischt</h3>
-      <span>Die drei Themen im Wechsel. Jedes Thema behält seine eigene Stufe.</span></button>`;
+      <span>Alle Themen im Wechsel. Jedes Thema behält seine eigene Stufe.</span></button>`;
     $('topicList').innerHTML = h;
     $('topicList').querySelectorAll('.topic').forEach(b => b.onclick = () => startSession(b.dataset.mode));
   }
