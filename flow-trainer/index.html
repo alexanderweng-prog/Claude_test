@@ -325,13 +325,99 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
       ex = `Klammern auflösen: ${lin(a, a * b)} − ${kx(c)} ${sgn(c * dd)} = ${fmt(e)} → ${lin(a - c, a * b + c * dd)} = ${fmt(e)}` + (a - c === 1 ? ` | ${a * b + c * dd > 0 ? '−' : '+'} ${Math.abs(a * b + c * dd)} → x = ${fmt(x)}` : ` → ${kx(a - c)} = ${fmt(e - a * b - c * dd)} | : ${a - c} → x = ${fmt(x)}`);
     }
     q = q.split(' = ').map(t => t.replace(/ /g, '\u00a0')).join(' = ');
-    return { label: d >= 82 && d < 91 ? 'Löse nach x auf (Bruch oder Dezimalzahl)' : 'Löse nach x auf', q, unit: '', ans: x, show, kind: 'num', ex, im: 'text' };
+    return { label: d >= 82 && d < 91 ? 'Löse nach x auf (Bruch oder Dezimalzahl)' : 'Löse nach x auf', q, unit: '', ans: x, show, kind: 'num', ex, im: 'text', tf: 1.5 };
+  }
+  // ---------- Brüche: Antworten als {n, d}, immer vollständig gekürzt ----------
+  const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+  const lcm = (a, b) => a / gcd(a, b) * b;
+  const F = (n, d) => { const k = gcd(n, d) || 1; let N = n / k, D = d / k; if (D < 0) { N = -N; D = -D; } return { n: N, d: D }; };
+  const fs = f => f.d === 1 ? fmt(f.n) : `${fmt(f.n)}/${f.d}`;
+  const ms = f => f.d > 1 && Math.abs(f.n) > f.d ? `${fmt(Math.trunc(f.n / f.d))}\u00a0${Math.abs(f.n) % f.d}/${f.d}` : fs(f);
+  const showF = f => ms(f) !== fs(f) ? `${fs(f)} = ${ms(f)}` : fs(f);
+  // Rest des Lösungswegs: ungekürztes Ergebnis → gekürzt → gemischte Zahl
+  const tail = (n, d) => { const f = F(n, d); let t = `${fmt(n)}/${d}`; if (f.n !== n || f.d !== d) t += ` = ${fs(f)}`; if (ms(f) !== fs(f)) t += ` = ${ms(f)}`; return t; };
+  const prop = (lo, hi) => { let a, b; do { b = R(lo, hi); a = R(1, b - 1); } while (gcd(a, b) !== 1); return { n: a, d: b }; };
+  const mix = (w, f) => ({ n: w * f.d + f.n, d: f.d });
+  function genBrueche(d) {
+    let q, ans, ex, label = 'Rechne, Ergebnis vollständig gekürzt', den;
+    if (d < 10) {
+      const f = prop(2, 6), k = R(2, 5); den = f.d * k;
+      label = `Erweitere auf den Nenner ${den}`; q = `${fs(f)}`; ans = { n: f.n * k, d: den };
+      ex = `Zähler und Nenner · ${k}: ${f.n}·${k} / ${f.d}·${k} = ${ans.n}/${den}`;
+    } else if (d < 20) {
+      const f = prop(2, 9), k = R(2, d < 15 ? 5 : 9);
+      label = 'Kürze vollständig'; q = `${f.n * k}/${f.d * k}`; ans = f;
+      ex = `Grösster gemeinsamer Teiler ${k}: ${f.n * k}:${k} / ${f.d * k}:${k} = ${fs(f)}`;
+    } else if (d < 30) {
+      const b = R(3, 12); let a1 = R(1, b - 1), a2 = R(1, b - 1);
+      const add = Math.random() < .5 || a1 === a2; if (!add && a1 < a2) [a1, a2] = [a2, a1];
+      const n = add ? a1 + a2 : a1 - a2;
+      q = `${a1}/${b} ${add ? '+' : '−'} ${a2}/${b}`; ans = F(n, b);
+      ex = `Gleicher Nenner: Zähler ${add ? 'addieren' : 'subtrahieren'}, Nenner bleibt → ${tail(n, b)}`;
+    } else if (d < 40) {
+      const f = prop(2, 8), m = R(2, 12) * f.d;
+      label = 'Berechne'; q = `${fs(f)} von ${m}`; ans = F(m / f.d * f.n, 1);
+      ex = `${m} : ${f.d} = ${m / f.d}, dann · ${f.n} = ${ans.n}`;
+    } else if (d < 50) {
+      const b = R(2, 6), k = R(2, 4), D = b * k, f1 = prop(b, b), f2 = prop(D, D);
+      let n1 = f1.n * k, n2 = f2.n, add = Math.random() < .5 || n1 === n2;
+      let A = `${fs(f1)}`, B = `${fs(f2)}`;
+      if (!add && n1 < n2) { [n1, n2] = [n2, n1]; [A, B] = [B, A]; }
+      const n = add ? n1 + n2 : n1 - n2;
+      q = `${A} ${add ? '+' : '−'} ${B}`; ans = F(n, D);
+      ex = `Hauptnenner ${D}: ${n1}/${D} ${add ? '+' : '−'} ${n2}/${D} = ${tail(n, D)}`;
+    } else if (d < 60) {
+      const f1 = prop(2, 9), f2 = prop(2, 9);
+      q = `${fs(f1)} · ${fs(f2)}`; ans = F(f1.n * f2.n, f1.d * f2.d);
+      ex = `Zähler · Zähler, Nenner · Nenner: ${f1.n}·${f2.n} / ${f1.d}·${f2.d} = ${tail(f1.n * f2.n, f1.d * f2.d)}`;
+    } else if (d < 70) {
+      let f1, f2; do { f1 = prop(2, 9); f2 = prop(2, 9); } while (f1.d % f2.d === 0 || f2.d % f1.d === 0);
+      const L = lcm(f1.d, f2.d); let n1 = f1.n * L / f1.d, n2 = f2.n * L / f2.d, A = fs(f1), B = fs(f2);
+      const add = Math.random() < .5 || n1 === n2; if (!add && n1 < n2) { [n1, n2] = [n2, n1]; [A, B] = [B, A]; }
+      const n = add ? n1 + n2 : n1 - n2;
+      q = `${A} ${add ? '+' : '−'} ${B}`; ans = F(n, L);
+      ex = `Hauptnenner ${L}: ${n1}/${L} ${add ? '+' : '−'} ${n2}/${L} = ${tail(n, L)}`;
+    } else if (d < 80) {
+      const f1 = prop(2, 9), f2 = prop(2, 9);
+      q = `${fs(f1)} : ${fs(f2)}`; ans = F(f1.n * f2.d, f1.d * f2.n);
+      ex = `Mit dem Kehrwert multiplizieren: ${fs(f1)} · ${f2.d}/${f2.n} = ${tail(f1.n * f2.d, f1.d * f2.n)}`;
+    } else if (d < 90) {
+      let m1 = mix(R(1, 4), prop(2, 6)), m2 = mix(R(1, 3), prop(2, 6));
+      let add = Math.random() < .5;
+      if (m1.n * m2.d === m2.n * m1.d) add = true;
+      else if (!add && m1.n * m2.d < m2.n * m1.d) [m1, m2] = [m2, m1];   // grössere Zahl zuerst
+      const L = lcm(m1.d, m2.d), n1 = m1.n * L / m1.d, n2 = m2.n * L / m2.d, n = add ? n1 + n2 : n1 - n2;
+      q = `${ms(m1)} ${add ? '+' : '−'} ${ms(m2)}`; ans = F(n, L);
+      ex = `Unechte Brüche: ${fs(m1)} ${add ? '+' : '−'} ${fs(m2)} → Hauptnenner ${L}: ${n1}/${L} ${add ? '+' : '−'} ${n2}/${L} = ${tail(n, L)}`;
+    } else if (Math.random() < .5) {
+      const m = mix(R(1, 3), prop(2, 5)), f = prop(2, 9), div = Math.random() < .5;
+      const n = div ? m.n * f.d : m.n * f.n, dd = div ? m.d * f.n : m.d * f.d;
+      q = `${ms(m)} ${div ? ':' : '·'} ${fs(f)}`; ans = F(n, dd);
+      ex = `Unechter Bruch: ${fs(m)}${div ? ` · Kehrwert ${f.d}/${f.n}` : ` · ${fs(f)}`} = ${tail(n, dd)}`;
+    } else {
+      let f1, f2; do { f1 = prop(2, 6); f2 = prop(2, 6); } while (f1.d === f2.d);
+      const f3 = prop(2, 9), L = lcm(f1.d, f2.d), s1 = f1.n * L / f1.d + f2.n * L / f2.d;
+      q = `(${fs(f1)} + ${fs(f2)}) · ${fs(f3)}`; ans = F(s1 * f3.n, L * f3.d);
+      ex = `Zuerst die Klammer: ${tail(s1, L)}, dann · ${fs(f3)} = ${tail(s1 * f3.n, L * f3.d)}`;
+    }
+    return { label, q, ans: ans.n / ans.d, fr: ans, den, show: showF(ans), kind: 'frac', ex, im: 'text', tf: 2 };
+  }
+  // Bruch-Eingabe lesen: 3/4, −5/2, 1 1/2 oder ganze Zahl. Gibt {n, d, r} zurück (r = Zähler, der gekürzt sein muss)
+  function parseFrac(raw) {
+    const s = raw.trim().replace(/[−–]/g, '-').replace(/\s*\/\s*/g, '/').replace(/\s+/g, ' ');
+    let m = s.match(/^(-?)(\d+) (\d+)\/(\d+)$/);
+    if (m) { const w = +m[2], r = +m[3], d = +m[4]; if (!d) return null; return { n: (m[1] ? -1 : 1) * (w * d + r), d, r }; }
+    m = s.match(/^(-?\d+)\/(-?\d+)$/);
+    if (m) { let n = +m[1], d = +m[2]; if (!d) return null; if (d < 0) { n = -n; d = -d; } return { n, d, r: n }; }
+    if (/^-?\d+$/.test(s)) return { n: +s, d: 1, r: 0 };
+    return null;
   }
   const TOPICS = {
     rechnen: { name: 'Kopfrechnen', fach: 'Mathematik', gen: genRechnen },
     einheiten: { name: 'Einheiten umrechnen', fach: 'Natur und Technik', gen: genEinheiten },
     binaer: { name: 'Zahlensysteme', fach: 'Medien und Informatik', gen: genBinaer },
-    gleichungen: { name: 'Gleichungen lösen', fach: 'Mathematik', gen: genGleichungen }
+    gleichungen: { name: 'Gleichungen lösen', fach: 'Mathematik', gen: genGleichungen },
+    brueche: { name: 'Brüche', fach: 'Mathematik', gen: genBrueche }
   };
 
   // ---------- Speicher ----------
@@ -385,7 +471,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     if (m) { const den = parseFloat(m[2]); if (!den) return null; return parseFloat(m[1]) / den; }
     return new RegExp(`^-?${num}$`).test(s) ? parseFloat(s) : null;
   }
+  // Rückgabe: true / false, null = keine gültige Eingabe, Text = Hinweis, ohne Wertung nochmals versuchen
   function check(raw) {
+    if (item.kind === 'frac') {
+      const f = parseFrac(raw);
+      if (!f) return 'Bitte als Bruch eingeben, z. B. 3/4, 7/4 oder 1 3/4.';
+      if (f.n * item.fr.d !== item.fr.n * f.d) return false;
+      if (item.den) return f.d === item.den ? true : `Der Wert stimmt. Schreibe den Bruch mit dem Nenner ${item.den}.`;
+      if (f.d > 1 && gcd(f.r, f.d) !== 1) return 'Der Wert stimmt, aber der Bruch ist noch nicht vollständig gekürzt.';
+      return true;
+    }
     if (item.kind === 'num') {
       const v = parseNum(raw);
       if (v === null) return null;
@@ -400,12 +495,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--flow); outl
     if (awaitingNext) { nextItem(); return; }
     const raw = $('ansInput').value;
     const ok = check(raw);
+    if (typeof ok === 'string') { $('feedback').innerHTML = `<span class="ex">${esc(ok)}</span>`; $('ansInput').select(); return; }
     if (ok === null) { $('feedback').innerHTML = '<span class="ex">Bitte eine Zahl eingeben (auch als Bruch möglich, z. B. 3/4).</span>'; return; }
     const secs = (Date.now() - shownAt) / 1000;
     const t = state.topics[item.topic], run = sess.runs[item.topic];
     // Schnell und richtig = 1, langsam und richtig sinkt bis 0.75 (ab dreifacher Erwartungszeit), falsch = 0.
     // 0.75 liegt unter dem Zielwert 0.8: Sehr langsame richtige Antworten heben die Stufe nicht mehr an.
-    const expT = 4 + item.d * 0.12;
+    const expT = (4 + item.d * 0.12) * (item.tf || 1);   // tf: Zeitfaktor pro Thema
     const score = ok ? (secs <= expT ? 1 : Math.max(0.75, 1 - 0.25 * (secs - expT) / (2 * expT))) : 0;
     const K = t.n < 6 ? 14 : Math.max(3, 10 / Math.sqrt(1 + (t.n - 6) / 10));
     const before = stufe(t.theta);
