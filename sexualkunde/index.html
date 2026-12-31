@@ -115,10 +115,6 @@ h1, h2, h3, p { margin: 0; }
 .seg.on { background: var(--sc, var(--bar-fill)); }
 .starsrow { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); flex-wrap: wrap; }
 .stars { font-size: var(--text-xl); color: var(--pop-yellow); -webkit-text-stroke: 1.5px var(--line); letter-spacing: 2px; }
-.st.locked { border-style: dashed; border-color: var(--line-soft); background: var(--subtle); box-shadow: none; }
-.st.locked .num { background: var(--line-soft); color: var(--muted); box-shadow: none; }
-.st.locked h3 { color: var(--muted); }
-.lock { grid-area: act; text-align: center; padding: var(--space-2); font-weight: 700; }
 .acts { grid-area: act; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .acts .btn { width: 100%; padding: 0 var(--space-3); }
 .review { display: grid; gap: var(--space-3); background: var(--accent-bg); }
@@ -369,7 +365,6 @@ input[type=range] { width: 100%; height: 36px; margin: 0; accent-color: var(--pr
   .st { grid-template-columns: 50px 1fr auto; grid-template-areas: "num body act"; align-items: center; }
   .acts { grid-template-columns: auto auto; }
   .acts .btn { min-width: 110px; }
-  .lock { min-width: 130px; }
   .review { grid-template-columns: 1fr auto; align-items: center; }
   .review > .btn { width: auto; min-width: 150px; }
   .top h1 { font-size: 3.1rem; }
@@ -1351,7 +1346,6 @@ function streakNow() { if (state.lastDay === null) return 0; return (dayIdx() - 
 function touchStreak() { const t = dayIdx(); if (state.lastDay === null) state.streak = 1; else { const df = t - state.lastDay; if (df >= 1 && df <= 2) state.streak += 1; else if (df > 2) state.streak = 1; } state.lastDay = t; }
 function levelOf(xp) { let l = 0; levelsFor().forEach((lv, i) => { if (xp >= lv.xp) l = i; }); return l; }
 const starsFor = c => c >= 6 ? 3 : c === 5 ? 2 : c === 4 ? 1 : 0;
-function unlocked(mod) { const L = modList(), i = L.indexOf(mod); return i === 0 || (state.stars[L[i - 1].id] || 0) >= 1; }
 const mastered = t => { const it = state.items[t.id]; return !!it && it.box >= 2; };
 function reviewPool() { const p = []; modList().forEach(m => { if (state.stars[m.id] !== undefined) m.items.forEach(t => p.push(t)); }); return p; }
 function dueCount() { const now = Date.now(); return reviewPool().filter(t => { const it = state.items[t.id]; return !it || it.due <= now; }).length; }
@@ -1519,23 +1513,22 @@ function viewHome() {
   const pct = nxt ? Math.round((state.xp - cur.xp) / (nxt.xp - cur.xp) * 100) : 100;
   const sn = streakNow(), due = dueCount(), mods = modList();
   let nudge = null;
-  for (const m of mods) { if (!unlocked(m)) break; if (!state.lessons[m.id]) { nudge = 'learn:' + m.id; break; } if (state.stars[m.id] === undefined) { nudge = 'start:' + m.id; break; } }
+  for (const m of mods) { if (!state.lessons[m.id]) { nudge = 'learn:' + m.id; break; } if (state.stars[m.id] === undefined) { nudge = 'start:' + m.id; break; } }
   const sparks = [['8%', '30%', '16px', 'var(--pop-pink)', '8s'], ['70%', '12%', '10px', 'var(--pop-yellow)', '10s'], ['90%', '60%', '18px', 'var(--pop-cyan)', '9s'], ['40%', '78%', '12px', 'var(--pop-green)', '11s'], ['58%', '45%', '14px', 'var(--pop-pink)', '12s']].map(p => `<span class="spark" aria-hidden="true" style="--x:${p[0]};--y:${p[1]};--s:${p[2]};--c:${p[3]};--t:${p[4]}"></span>`).join('');
   let lastSec = '', idx = 0;
   const cards = mods.map(m => {
     const sec = !m.sex ? (m.id === 'grund' ? 'Grundlagen' : 'Zum Schluss: für alle') : isOwn(m) ? 'Dein Körper' : state.sex === 'n' ? '' : 'Das andere Geschlecht';
     let head = '';
     if (sec && sec !== lastSec) { head = `<h3 class="section-h" style="--i:${idx}">${sec}${isOwn(m) ? ' <span class="pill">zuerst</span>' : ''}</h3>`; lastSec = sec; }
-    const open = unlocked(m), stars = state.stars[m.id], done = stars !== undefined, learned = !!state.lessons[m.id], nr = nrOf(m);
+    const stars = state.stars[m.id], done = stars !== undefined, learned = !!state.lessons[m.id], nr = nrOf(m);
     const segs = m.items.map(t => `<span class="seg${mastered(t) ? ' on' : ''}"></span>`).join('');
     const mc2 = m.items.filter(mastered).length;
     idx++;
-    return head + `<article class="card st${open ? '' : ' locked'}" style="--i:${idx};${scStyle(m)}">
+    return head + `<article class="card st" style="--i:${idx};${scStyle(m)}">
       <div class="num" aria-hidden="true">${nr}</div>
       <div class="stbody"><h3>${m.title}</h3><div class="mono sub">${m.sub}</div>
-        ${open ? `<div class="mast" role="img" aria-label="${mc2} von ${m.items.length} Aufgabentypen sicher">${segs}</div><div class="starsrow"><span class="stars" aria-label="${stars || 0} von 3 Sternen">${starTxt(stars || 0)}</span><span class="small">${learned ? 'Lektion gelesen' : 'Lektion offen'} · ${done ? 'geübt' : 'noch nicht geübt'}</span></div>`
-        : `<p class="small">Schliesse Station ${nr - 1} mit mindestens einem Stern ab.</p>`}</div>
-      ${open ? `<div class="acts"><button class="btn ${learned ? '' : 'btn-primary'}${nudge === 'learn:' + m.id ? ' nudge' : ''}" data-act="learn" data-st="${m.id}">Lernen</button><button class="btn ${learned && !done ? 'btn-primary' : ''}${nudge === 'start:' + m.id ? ' nudge' : ''}" data-act="start" data-st="${m.id}">Üben</button></div>` : '<span class="lock small">Gesperrt</span>'}
+        <div class="mast" role="img" aria-label="${mc2} von ${m.items.length} Aufgabentypen sicher">${segs}</div><div class="starsrow"><span class="stars" aria-label="${stars || 0} von 3 Sternen">${starTxt(stars || 0)}</span><span class="small">${learned ? 'Lektion gelesen' : 'Lektion offen'} · ${done ? 'geübt' : 'noch nicht geübt'}</span></div></div>
+      <div class="acts"><button class="btn ${learned ? '' : 'btn-primary'}${nudge === 'learn:' + m.id ? ' nudge' : ''}" data-act="learn" data-st="${m.id}">Lernen</button><button class="btn ${learned && !done ? 'btn-primary' : ''}${nudge === 'start:' + m.id ? ' nudge' : ''}" data-act="start" data-st="${m.id}">Üben</button></div>
     </article>`;
   }).join('');
   const rev = reviewPool().length ? `<article class="card review" style="--i:${idx + 1}"><div><h3>Auffrischen</h3><p class="small">${due > 0 ? `${due} Aufgabentypen sind fällig. Gemischte Runde aus allen Stationen, die du schon geübt hast.` : 'Gerade ist nichts fällig. Aufgaben kommen nach ein paar Tagen automatisch zurück.'}</p></div><button class="btn ${due > 0 ? 'btn-primary' : ''}" data-act="review">Runde starten</button></article>` : '';
@@ -1549,7 +1542,7 @@ function viewHome() {
     ${chKeys.length ? `<ul class="chlist">${chKeys.map(k => `<li><span class="mono">${esc(k)}</span>: ${state.challenges[k].c} von 6 in ${state.challenges[k].t} s</li>`).join('')}</ul>` : ''}</article>`;
   const intro = state.introDone ? '' : `<article class="card intro" style="--i:0"><div class="tag">So geht's</div>
     <p>${state.sex === 'n' ? 'Du lernst die Körper von Mädchen und Jungen abwechselnd kennen.' : `Du hast <b>${SEXWORD[state.sex]}</b> gewählt. Du startest mit <b>deinem eigenen Körper</b>. Danach lernst du auch den Körper von ${state.sex === 'm' ? 'Mädchen' : 'Jungen'} kennen.`}</p>
-    <p>Jede Station: zuerst <b>Lernen</b> (Karten und Simulationen), dann <b>Üben</b>. Ab einem Stern geht die nächste Station auf.</p>
+    <p>Jede Station: zuerst <b>Lernen</b> (Karten und Simulationen), dann <b>Üben</b>. Alle Stationen sind offen: Du kannst frei hin und her springen. Die Reihenfolge ist nur ein Vorschlag.</p>
     <button class="btn sm" data-act="introdone">Verstanden</button></article>`;
   const initW = ui.anim ? 0 : pct;
   return `<header class="top">${sparks}
@@ -1622,7 +1615,7 @@ function viewSummary() {
       <div class="gain"><span class="mono b">+${s.gained} XP</span><span class="small">${s.bonus ? `davon ${s.bonus} Bonus` : 'kein Bonus'}</span></div>${lvl}${miss}</section>
       <button class="btn block" data-act="home">Zum Lernpfad</button></main>`;
   }
-  const L2 = modList(), nextMod = R.mode === 'station' ? L2[L2.indexOf(R.mod) + 1] : null, canNext = nextMod && unlocked(nextMod);
+  const L2 = modList(), nextMod = R.mode === 'station' ? L2[L2.indexOf(R.mod) + 1] : null;
   const headline = R.mode === 'station' ? (s.stars === 3 ? 'Stark. Alles sitzt.' : s.stars >= 1 ? 'Geschafft.' : 'Noch nicht ganz.') : 'Runde beendet.';
   const stars = R.mode === 'station' ? `<div class="bigstars" aria-label="${s.stars} von 3 Sternen">${[0, 1, 2].map(i => `<span class="${i < s.stars ? 'on' : ''}" style="--d:${i * 220}ms">${i < s.stars ? '★' : '☆'}</span>`).join('')}</div>` : '';
   return `<main class="wrap summary"><section class="card"><div class="sumw">${zelli(100, R.mode === 'station' && s.stars === 0 ? 'think' : 'cheer', 'big')}</div>
@@ -1631,7 +1624,7 @@ function viewSummary() {
     ${R.mode === 'station' && s.stars === 0 ? '<p class="small">Für den ersten Stern brauchst du mindestens 4 von 6. Schau dir die Lektion nochmals an.</p>' : ''}
     <div class="gain"><span class="mono b" data-count="${s.gained}" data-prefix="+" data-suffix=" XP">+${s.gained} XP</span><span class="small">${s.bonus ? `davon ${s.bonus} Bonus` : 'kein Bonus in dieser Runde'}</span></div>
     <p class="small">Serie: <span class="mono b">${streakNow()} ${streakNow() === 1 ? 'Tag' : 'Tage'}</span></p>${lvl}${miss}</section>
-    ${canNext ? `<button class="btn btn-primary block" data-act="learn" data-st="${nextMod.id}">Weiter zu Station ${nrOf(nextMod)}: ${nextMod.title}</button>` : ''}
+    ${nextMod ? `<button class="btn btn-primary block" data-act="learn" data-st="${nextMod.id}">Weiter zu Station ${nrOf(nextMod)}: ${nextMod.title}</button>` : ''}
     ${R.mode === 'station' ? `<button class="btn block" data-act="start" data-st="${R.mod.id}">Diese Station nochmals</button>` : '<button class="btn block" data-act="review">Noch eine Auffrischrunde</button>'}
     ${R.mode === 'station' && s.stars === 0 ? `<button class="btn block" data-act="learn" data-st="${R.mod.id}">Lektion nochmals ansehen</button>` : ''}
     <button class="btn block" data-act="home">Zum Lernpfad</button></main>`;
