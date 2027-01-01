@@ -954,7 +954,7 @@ function levelsFor() {
 }
 const INTERVALS = [0, 1, 3, 7, 14];
 const ROUND_SIZE = 6;
-const GLOSSAR = [['Hormon', 'Botenstoff, über das Blut verteilt'], ['Hirnanhangdrüse (Hypophyse)', 'bildet FSH und LH, steuert die Geschlechtsdrüsen'], ['Testosteron', 'männliches Geschlechtshormon aus den Hoden'], ['Östrogen', 'weibliches Geschlechtshormon aus dem Follikel; baut die Schleimhaut auf'], ['Progesteron', 'Gelbkörperhormon; hält die Schleimhaut, verhindert weitere Eisprünge'], ['FSH', 'lässt einen Follikel reifen'], ['LH', 'löst den Eisprung aus'], ['Follikel', 'Bläschen im Eierstock mit einer Eizelle'], ['Gelbkörper', 'Rest des Follikels nach dem Eisprung'], ['Menstruation (Periode)', 'Abstossen der obersten Schleimhautschicht ohne Befruchtung'], ['Pollution', 'Samenerguss im Schlaf'], ['Befruchtung', 'Verschmelzung der Zellkerne von Eizelle und Spermium'], ['Einnistung', 'befruchtete Eizelle setzt sich in der Schleimhaut fest'], ['Verhütung', 'Massnahmen, die eine Schwangerschaft verhindern'], ['Notfallverhütung', 'Pille danach oder Kupferspirale, bis höchstens 5 Tage nach ungeschütztem Sex'], ['STI', 'sexuell übertragbare Infektion, Geschlechtskrankheit'], ['Schutzalter', 'in der Schweiz 16 Jahre; schützt vor Ausnutzung durch Ältere']];
+const GLOSSAR = [['Hormon', 'Botenstoff, über das Blut verteilt'], ['Hirnanhangdrüse (Hypophyse)', 'bildet FSH und LH, steuert die Geschlechtsdrüsen'], ['Testosteron', 'männliches Geschlechtshormon aus den Hoden'], ['Östrogen', 'weibliches Geschlechtshormon aus dem Follikel; baut die Schleimhaut auf'], ['Progesteron', 'Gelbkörperhormon; hält die Schleimhaut, verhindert weitere Eisprünge'], ['FSH', 'lässt einen Follikel reifen'], ['LH', 'löst den Eisprung aus'], ['Follikel', 'Bläschen im Eierstock mit einer Eizelle'], ['Gelbkörper', 'Rest des Follikels nach dem Eisprung'], ['Menstruation (Periode)', 'Abstossen der obersten Schleimhautschicht ohne Befruchtung'], ['Prostaglandine', 'Botenstoffe, die die Gebärmutter zusammenziehen lassen'], ['Endometriose', 'Gewebe ähnlich der Gebärmutterschleimhaut wächst ausserhalb der Gebärmutter; kann starke Schmerzen machen'], ['Pollution', 'Samenerguss im Schlaf'], ['Befruchtung', 'Verschmelzung der Zellkerne von Eizelle und Spermium'], ['Einnistung', 'befruchtete Eizelle setzt sich in der Schleimhaut fest'], ['Verhütung', 'Massnahmen, die eine Schwangerschaft verhindern'], ['Notfallverhütung', 'Pille danach oder Kupferspirale, bis höchstens 5 Tage nach ungeschütztem Sex'], ['STI', 'sexuell übertragbare Infektion, Geschlechtskrankheit'], ['Schutzalter', 'in der Schweiz 16 Jahre; schützt vor Ausnutzung durch Ältere']];
 
 /* ---------- Simulationen ---------- */
 const sl = (id, label, min, max, step, val, unit) => `<label class="sl"><span class="sll">${label}: <b class="mono" id="${id}v"></b> ${unit}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
@@ -1143,6 +1143,25 @@ Object.assign(SIMS, {
     }
     draw();
   },
+  mens(el) {
+    const Q = [['Am ersten Tag zieht es im Unterbauch. Mit einer Bettflasche wird es besser.', 0, 'Das ist häufig und meist harmlos.'],
+      ['Ein Mädchen fehlt jeden Monat wegen der Schmerzen in der Schule.', 1, 'Schmerzen, die den Alltag einschränken, soll eine Ärztin anschauen.'],
+      ['Die Schmerzen bleiben stark, auch mit Schmerzmittel.', 1, 'Wenn nichts hilft, kann eine Krankheit dahinterstecken.'],
+      ['Am zweiten Tag: etwas müde und leichte Rückenschmerzen.', 0, 'Das kommt oft vor. Ruhe, Wärme oder leichte Bewegung helfen.'],
+      ['Die Schmerzen kommen auch zwischen den Perioden oder beim Pinkeln.', 1, 'Das ist nicht typisch für normale Menstruationsschmerzen.'],
+      ['Ganz plötzlich extreme Bauchschmerzen, dazu Fieber oder Schwarzwerden vor den Augen.', 2, 'Das ist ein Notfall. Hol sofort Hilfe, im Zweifel über die 144.']];
+    const A = ['meist harmlos', 'abklären lassen', 'sofort Hilfe holen'];
+    let i = 0, sel = null;
+    function draw() {
+      const q = Q[i], ok = sel === q[1];
+      el.innerHTML = `<div class="sim"><div class="tag">Beispiel ${i + 1} von ${Q.length}</div><p class="readout"><b>${q[0]}</b></p>
+        <div class="seg3" style="margin-top:12px" role="group" aria-label="Deine Einschätzung">${A.map((a, k) => `<button class="btn sm${sel === k ? ' on' : ''}" data-a="${k}" ${sel === null ? '' : 'disabled'}>${a}</button>`).join('')}</div>
+        ${sel === null ? '' : `<div class="fb ${ok ? 'good' : 'bad'}" role="status"><div class="fbt">${ok ? 'Richtig.' : 'Besser: ' + A[q[1]] + '.'}</div><div class="fbb">${q[2]}</div></div><button class="btn sm btn-primary" id="mnx" style="margin-top:12px">${i < Q.length - 1 ? 'Nächstes Beispiel' : 'Nochmals von vorne'}</button>`}</div>`;
+      el.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', () => { sel = +b.dataset.a; draw(); }));
+      if (sel !== null) $id('mnx').addEventListener('click', () => { i = (i + 1) % Q.length; sel = null; draw(); });
+    }
+    draw();
+  },
   kondom: el => orderSim(el, KONDOM_STEPS, 'Das Kondom kommt vor dem ersten Kontakt auf den Penis, nicht erst kurz vor dem Samenerguss. Für jedes Mal ein neues.'),
   notfall(el) {
     el.innerHTML = `<div class="sim">${sl('nfh', 'Zeit seit der Panne', 0, 144, 6, 12, 'Stunden')}<ul class="hurdles vweg" id="nfl"></ul><p class="readout" id="nfr" aria-live="polite"></p></div>`;
@@ -1227,6 +1246,34 @@ const befIdx = cardIdx('bef', 'Die Befruchtung');
 MODS.bef.lesson[befIdx].sim = 'befruchtung';
 MODS.bef.lesson[befIdx].pics = [{ k: 'akrosom', cap: 'Die Akrosom-Reaktion im Detail.' }];
 addCard('bef', 'Die Befruchtung', { h: 'Der Weg zur Einnistung', body: () => '<p>Die befruchtete Eizelle teilt sich, während sie durch den Eileiter wandert. Schiebe die Tage.</p>', sim: 'einnistung' });
+// Menstruationsschmerzen
+addCard('w3', 'Der Regelkreis', { h: 'Warum tut die Periode manchmal weh?', body: c => `<p>Die Gebärmutter ist ein Muskel. Bei der Periode zieht sie sich zusammen und stösst so die Schleimhaut ab. Das kann sich wie ein Krampf anfühlen.</p>
+  ${merk('Den Befehl dazu geben Botenstoffe aus der Schleimhaut: die <b>Prostaglandine</b>. Viele Prostaglandine → starkes Zusammenziehen → mehr Schmerzen.')}
+  <p>Menstruationsschmerzen sind sehr häufig, gerade bei Jugendlichen. Meist sind sie in den ersten Tagen der Periode am stärksten. Typisch sind Krämpfe im Unterbauch, oft auch Rückenschmerzen, Übelkeit, Durchfall, Kopfschmerzen oder Müdigkeit.</p>
+  ${c.own ? youbox('Jede erlebt das anders. Manche spüren fast nichts, andere haben starke Schmerzen. Du musst dich nicht zusammenreissen.') : youbox('Die Schmerzen sind echt und können stark sein. Nimm sie ernst, auch wenn du sie nicht sehen kannst.')}` });
+addCard('w3', 'Warum tut die Periode', { h: 'Was hilft gegen die Schmerzen?', body: c => `${table(['Was?', 'Warum?'], [
+  ['Wärme', 'Bettflasche oder Wärmepflaster auf den Unterbauch: Der Muskel entspannt sich. Nicht zu heiss, nicht direkt auf die Haut.'],
+  ['Bewegung', 'Spazieren, Dehnen, Yoga oder leichter Sport können die Schmerzen lindern.'],
+  ['Ruhe', 'Genug schlafen und Pausen machen, wenn es nötig ist.'],
+  ['Schmerzmittel', 'Mittel wie Ibuprofen bremsen die Prostaglandine. Sie wirken am besten, wenn man sie früh nimmt.']])}
+  ${warnbox('Schmerzmittel passen nicht für alle, zum Beispiel nicht bei Asthma oder Magenproblemen. Besprich es zuerst mit den Eltern, der Apotheke oder einer Ärztin. Halte dich an die Packungsbeilage.')}
+  ${c.own ? '<p>In der Schule: Sag der Lehrperson, dass es dir nicht gut geht. Du musst den Grund nicht vor der Klasse nennen.</p>' : '<p>So kannst du helfen: nachfragen, was guttut, keine Sprüche machen und jemanden zur Lehrperson begleiten.</p>'}` });
+addCard('w3', 'Was hilft gegen die Schmerzen', { h: 'Normal oder abklären?', body: () => `<p>Leichte bis mittlere Schmerzen in den ersten Tagen sind häufig. Starke Schmerzen soll aber niemand einfach aushalten. Entscheide bei jedem Beispiel.</p>`, sim: 'mens' });
+addCard('w3', 'Normal oder abklären', { h: 'Endometriose', body: () => `<p>Hinter sehr starken Schmerzen kann eine Krankheit stecken. Die bekannteste ist die <b>Endometriose</b>: Gewebe, das der Gebärmutterschleimhaut ähnlich ist, wächst ausserhalb der Gebärmutter, zum Beispiel an den Eierstöcken.</p>
+  ${merk('Etwa <b>1 von 10</b> Frauen hat Endometriose. Oft dauert es Jahre, bis sie erkannt wird. Darum ist es wichtig, starke Schmerzen früh abzuklären.')}
+  <p>Endometriose ist nicht ansteckend und niemand ist schuld daran. Es gibt Behandlungen, die die Beschwerden lindern.</p>
+  <p class="small">Ein Kalender hilft beim Gespräch mit der Ärztin: Wann tut es weh, wie stark, was hat geholfen?</p>` });
+// neu: kommt nicht in Challenges mit Ziffer vor, damit alte Codes gleich bleiben
+MODS.w3.items.push(
+  { id: 'z-schmerz', topic: 'Menstruationsschmerzen', neu: true, make() { return rnd([
+    () => mc('Warum kann die Periode Krämpfe machen?', ['Der Muskel der Gebärmutter zieht sich zusammen.', 'Die Eierstöcke platzen.', 'Der Magen ist leer.', 'Die Eizelle bohrt sich in die Schleimhaut.'], 'Die Gebärmutter stösst so die Schleimhaut ab. Prostaglandine geben den Befehl dazu.'),
+    () => mc('Was sind Prostaglandine?', ['Botenstoffe, die die Gebärmutter zusammenziehen lassen', 'Bakterien in der Scheide', 'Zellen, die Eizellen bilden', 'Vitamine aus der Nahrung'], 'Viele Prostaglandine bedeuten stärkere Krämpfe.'),
+    () => mc('Warum hilft Ibuprofen gegen Menstruationsschmerzen?', ['Es bremst die Prostaglandine.', 'Es stoppt den Eisprung.', 'Es macht die Schleimhaut dicker.', 'Es verschiebt die Periode.'], 'Weniger Prostaglandine bedeuten weniger Krämpfe. Besprich Schmerzmittel immer zuerst mit Eltern, Apotheke oder Ärztin.')])(); } },
+  { id: 'z-hilfe', topic: 'Schmerzen: Was tun?', neu: true, make() { return rnd([
+    () => mc('Was kann bei leichten Menstruationsschmerzen helfen?', ['Wärme und leichte Bewegung', 'Eis auf den Bauch und nichts trinken', 'den ganzen Tag nichts essen', 'die Luft anhalten'], 'Wärme entspannt den Muskel, Bewegung kann die Schmerzen lindern.'),
+    () => tf('Sehr starke Menstruationsschmerzen muss man einfach aushalten.', false, 'Starke Schmerzen soll eine Ärztin oder ein Arzt abklären. Es gibt Hilfe.'),
+    () => mc('Wann sollte man mit Menstruationsschmerzen zur Ärztin?', ['wenn man deswegen regelmässig in der Schule fehlt', 'erst ab 18 Jahren', 'nie, das ist immer normal', 'erst nach der Pubertät'], 'Wenn die Schmerzen den Alltag einschränken, gehören sie abgeklärt.'),
+    () => mc('Was ist Endometriose?', ['Gewebe ähnlich der Gebärmutterschleimhaut wächst ausserhalb der Gebärmutter.', 'eine ansteckende Geschlechtskrankheit', 'ein anderes Wort für Periode', 'eine Entzündung der Blase'], 'Sie kann sehr starke Schmerzen machen. Etwa 1 von 10 Frauen ist betroffen.')])(); } });
 // Verhütung: Links zur Website «Ganz intim» der Stadt Wien
 const GI = 'https://www.wien.gv.at/spezial/verhuetung/';
 const giList = (intro, links, hint) => `<p>${intro}</p><div class="wwlist">${links.map(l => `<a class="btn wwbtn" href="${GI}${l[1]}" target="_blank" rel="noopener"><span class="ytplay sm" aria-hidden="true">↗</span><span>${l[0]}</span></a>`).join('')}</div>
@@ -1589,7 +1636,7 @@ function buildChallenge(code) {
   RNG = seeded('pubertaet:' + code);
   try {
     const used = new Set(), picks = [];
-    for (let i = 0; i < 6; i++) { const st = MODS[list[i % list.length]]; const pool = st.items.filter(t => !used.has(t.id)); const t = rnd(pool.length ? pool : st.items); used.add(t.id); picks.push(t); }
+    for (let i = 0; i < 6; i++) { const st = MODS[list[i % list.length]]; const pool = st.items.filter(t => !used.has(t.id) && !t.neu); const t = rnd(pool.length ? pool : st.items); used.add(t.id); picks.push(t); }
     return shuffle(picks).map(t => inst(t));
   } finally { RNG = Math.random; }
 }
@@ -1659,7 +1706,7 @@ function confetti(host) {
   for (let i = 0; i < 44; i++) { const s = document.createElement('span'), a = Math.random() * Math.PI * 2, d = 80 + Math.random() * 140; s.style.setProperty('--dx', Math.cos(a) * d + 'px'); s.style.setProperty('--dy', (Math.sin(a) * d - 60) + 'px'); s.style.setProperty('--r', (Math.random() * 720 - 360) + 'deg'); s.style.background = cols[i % cols.length]; s.style.animationDelay = (Math.random() * 120) + 'ms'; box.appendChild(s); }
   host.appendChild(box); setTimeout(() => box.remove(), 1700);
 }
-const footer = () => `<p class="small">Lern-App von ${AUTHOR} · Sekundarschule Halingen · Inhalte nach dem Dossier «Geschlechtsorgane, Geschlechtshormone und der weibliche Zyklus» (H. Hoffmeister, GFDL), überarbeitet und vereinfacht. Abbildungen aus dem Dossier: Hoffmeister/Ziegler (GFDL 1.2) bzw. Wikimedia Commons (gemeinfrei oder GFDL), Quelle jeweils beim Bild. Schemazeichnungen und Animationen: eigene Darstellung. Die Stationen zur Verhütung stammen nicht aus dem Dossier. Sie ersetzen keine ärztliche Beratung.</p>`;
+const footer = () => `<p class="small">Lern-App von ${AUTHOR} · Sekundarschule Halingen · Inhalte nach dem Dossier «Geschlechtsorgane, Geschlechtshormone und der weibliche Zyklus» (H. Hoffmeister, GFDL), überarbeitet und vereinfacht. Abbildungen aus dem Dossier: Hoffmeister/Ziegler (GFDL 1.2) bzw. Wikimedia Commons (gemeinfrei oder GFDL), Quelle jeweils beim Bild. Schemazeichnungen und Animationen: eigene Darstellung. Die Stationen zur Verhütung und die Karten zu Menstruationsschmerzen stammen nicht aus dem Dossier. Sie ersetzen keine ärztliche Beratung.</p>`;
 
 
 /* ---------- Lernstand sichern und laden ---------- */
