@@ -1255,7 +1255,7 @@ addCard('w3', 'Warum tut die Periode', { h: 'Was hilft gegen die Schmerzen?', bo
   ['Wärme', 'Bettflasche oder Wärmepflaster auf den Unterbauch: Der Muskel entspannt sich. Nicht zu heiss, nicht direkt auf die Haut.'],
   ['Bewegung', 'Spazieren, Dehnen, Yoga oder leichter Sport können die Schmerzen lindern.'],
   ['Ruhe', 'Genug schlafen und Pausen machen, wenn es nötig ist.'],
-  ['Schmerzmittel', 'Mittel wie Ibuprofen bremsen die Prostaglandine. Sie wirken am besten, wenn man sie früh nimmt.']])}
+  ['Schmerzmittel', 'Bestimmte Schmerzmittel bremsen die Prostaglandine. Sie wirken am besten, wenn man sie früh nimmt.']])}
   ${warnbox('Schmerzmittel passen nicht für alle, zum Beispiel nicht bei Asthma oder Magenproblemen. Besprich es zuerst mit den Eltern, der Apotheke oder einer Ärztin. Halte dich an die Packungsbeilage.')}
   ${c.own ? '<p>In der Schule: Sag der Lehrperson, dass es dir nicht gut geht. Du musst den Grund nicht vor der Klasse nennen.</p>' : '<p>So kannst du helfen: nachfragen, was guttut, keine Sprüche machen und jemanden zur Lehrperson begleiten.</p>'}` });
 addCard('w3', 'Was hilft gegen die Schmerzen', { h: 'Normal oder abklären?', body: () => `<p>Leichte bis mittlere Schmerzen in den ersten Tagen sind häufig. Starke Schmerzen soll aber niemand einfach aushalten. Entscheide bei jedem Beispiel.</p>`, sim: 'mens' });
@@ -1268,7 +1268,7 @@ MODS.w3.items.push(
   { id: 'z-schmerz', topic: 'Menstruationsschmerzen', neu: true, make() { return rnd([
     () => mc('Warum kann die Periode Krämpfe machen?', ['Der Muskel der Gebärmutter zieht sich zusammen.', 'Die Eierstöcke platzen.', 'Der Magen ist leer.', 'Die Eizelle bohrt sich in die Schleimhaut.'], 'Die Gebärmutter stösst so die Schleimhaut ab. Prostaglandine geben den Befehl dazu.'),
     () => mc('Was sind Prostaglandine?', ['Botenstoffe, die die Gebärmutter zusammenziehen lassen', 'Bakterien in der Scheide', 'Zellen, die Eizellen bilden', 'Vitamine aus der Nahrung'], 'Viele Prostaglandine bedeuten stärkere Krämpfe.'),
-    () => mc('Warum hilft Ibuprofen gegen Menstruationsschmerzen?', ['Es bremst die Prostaglandine.', 'Es stoppt den Eisprung.', 'Es macht die Schleimhaut dicker.', 'Es verschiebt die Periode.'], 'Weniger Prostaglandine bedeuten weniger Krämpfe. Besprich Schmerzmittel immer zuerst mit Eltern, Apotheke oder Ärztin.')])(); } },
+    () => mc('Wie wirken bestimmte Schmerzmittel gegen Menstruationsschmerzen?', ['Sie bremsen die Prostaglandine.', 'Sie stoppen den Eisprung.', 'Sie machen die Schleimhaut dicker.', 'Sie verschieben die Periode.'], 'Weniger Prostaglandine bedeuten weniger Krämpfe. Besprich Schmerzmittel immer zuerst mit Eltern, Apotheke oder Ärztin.')])(); } },
   { id: 'z-hilfe', topic: 'Schmerzen: Was tun?', neu: true, make() { return rnd([
     () => mc('Was kann bei leichten Menstruationsschmerzen helfen?', ['Wärme und leichte Bewegung', 'Eis auf den Bauch und nichts trinken', 'den ganzen Tag nichts essen', 'die Luft anhalten'], 'Wärme entspannt den Muskel, Bewegung kann die Schmerzen lindern.'),
     () => tf('Sehr starke Menstruationsschmerzen muss man einfach aushalten.', false, 'Starke Schmerzen soll eine Ärztin oder ein Arzt abklären. Es gibt Hilfe.'),
