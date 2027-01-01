@@ -1227,6 +1227,14 @@ const befIdx = cardIdx('bef', 'Die Befruchtung');
 MODS.bef.lesson[befIdx].sim = 'befruchtung';
 MODS.bef.lesson[befIdx].pics = [{ k: 'akrosom', cap: 'Die Akrosom-Reaktion im Detail.' }];
 addCard('bef', 'Die Befruchtung', { h: 'Der Weg zur Einnistung', body: () => '<p>Die befruchtete Eizelle teilt sich, während sie durch den Eileiter wandert. Schiebe die Tage.</p>', sim: 'einnistung' });
+// Verhütung: Links zur Website «Ganz intim» der Stadt Wien
+const GI = 'https://www.wien.gv.at/spezial/verhuetung/';
+const giList = (intro, links, hint) => `<p>${intro}</p><div class="wwlist">${links.map(l => `<a class="btn wwbtn" href="${GI}${l[1]}" target="_blank" rel="noopener"><span class="ytplay sm" aria-hidden="true">↗</span><span>${l[0]}</span></a>`).join('')}</div>
+  <p class="small" style="margin-top:10px">Website «Ganz intim» der Stadt Wien. Sie öffnet sich in einem neuen Fenster.</p>${warnbox('Die Seite kommt aus Österreich. ' + hint)}`;
+const giCard = (id, card) => MODS[id].lesson.splice(MODS[id].lesson.length - 1, 0, Object.assign({ h: 'Mehr erfahren: «Ganz intim»' }, card)); // vor «Kurz testen»
+giCard('v1', { body: () => giList('Hier kannst du die Methoden genauer nachlesen.', [['Startseite: alle Kapitel', ''], ['Die Pille', 'verhutung-mit-hormonen/pille/'], ['Die Hormonspirale', 'verhutung-mit-hormonen/hormon-spirale/']], 'Preise und Anlaufstellen gelten dort. In der Schweiz beraten dich Apotheke, Ärztin oder Arzt und die Stellen aus der Station «Pannen, Rechte und Hilfe».') });
+giCard('v2', { body: () => giList('Hier kannst du die Anwendung des Kondoms nachlesen.', [['Das Kondom', 'verhutung-ohne-hormone/kondom-fur-den-mann/']], 'Preise und Anlaufstellen gelten dort.') });
+giCard('v3', { body: () => giList('Hier kannst du mehr über die Notfallverhütung nachlesen.', [['Die Pille danach', 'notfall-verhutung/pille-danach/'], ['Die Spirale danach', 'notfall-verhutung/spirale-danach/']], 'Preise, Regeln und Telefonnummern gelten dort. In der Schweiz gelten die Angaben und Hilfsangebote aus dieser Station.') });
 // Zusätzliche Aufgaben mit den Original-Abbildungen
 MODS.m1.items.push({ id: 'm-dos', topic: 'Abbildung beschriften (Mann)', make() { return labelItem('org_m', LET_M, 'let'); } });
 MODS.w1.items.push({ id: 'w-dos', topic: 'Abbildung beschriften (Frau)', make() { return labelItem('org_w', LET_W, 'let'); } });
